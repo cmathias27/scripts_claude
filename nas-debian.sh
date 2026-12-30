@@ -58,7 +58,7 @@
 # =====================================================================
 set -uo pipefail
 
-SCRIPT_VERSION="2.7.3"
+SCRIPT_VERSION="2.7.4"
 API_VERSION=12
 
 # --------------------------- Parametres ------------------------------
@@ -3013,6 +3013,27 @@ rt_flush() {
 }
 
 # --------------------------- rattrapage (cron) -----------------------
+# Pendant le rattrapage (liste de plusieurs minutes), la surveillance supprime elle aussi des
+# fichiers : rclone recoit « 404 notFound » pour un fichier deja parti et compte une erreur.
+# rt_deja_supprimes <journal> <lignes a sauter> : reussit, et affiche le nombre de fichiers, si
+# TOUTES les erreurs du dernier essai sont de ce type. rclone compte n fichiers + l'erreur
+# finale : un total different (envoi rate, quota, connexion...) reste un echec.
+rt_deja_supprimes() {
+  tail -n +"$(($2 + 1))" "$1" | awk '
+    / ERROR : Attempt [0-9]+\/[0-9]+ failed with / {
+      s = $0; sub(/^.* failed with /, "", s); total = s + 0
+      ok = 0; n = k; k = 0
+      if (s ~ /^[0-9]+ errors? and: failed to delete [0-9]+ files?$/) {
+        sub(/^.*failed to delete /, "", s)
+        ok = (n > 0 && s + 0 == n && total == n + 1)
+      }
+      next
+    }
+    / ERROR : .*: Couldn.t delete: .*Error 404: .*notFound/ { k++; next }
+    / ERROR : |CRITICAL/ && !/ not deleting directories as there were IO errors/ { ok = 0; k = -1000000 }
+    END { if (ok && k == 0) { print n; exit 0 } exit 1 }'
+}
+
 rt_catchup() {  # rt_catchup <nom> [initial] [attendre]
   rt_get "$1" || die "sauvegarde temps reel '$1' introuvable."
   need_rclone
@@ -3026,7 +3047,7 @@ rt_catchup() {  # rt_catchup <nom> [initial] [attendre]
     flock -n 6 || { echo "Un rattrapage de « $R_NAME » est deja en cours."; return 0; }
   fi
   perf_load "$R_PERF" "${R_TR:-}"; rt_filters
-  local log="$RT_LOG_DIR/$R_NAME.log" tmp src d tr rc=0 r jour n nd now f o=0 nc=0
+  local log="$RT_LOG_DIR/$R_NAME.log" tmp src d tr rc=0 r jour n nd now f o=0 nc=0 lig deja
   mkdir -p "$RT_LOG_DIR"; tmp=$(mktemp); jour=$(date +%Y-%m-%d_%H%M%S)
   local -a min=(--min-age 2m) common=(--log-level INFO --retries 3)
   [ "$R_DEL" = directe ] && common+=(--drive-use-trash=false)
@@ -3066,7 +3087,12 @@ rt_catchup() {  # rt_catchup <nom> [initial] [attendre]
       fi
     fi
     local -a keep=(); [ "$R_DEL" = corbeille ] && keep=(--backup-dir "$tr/$jour")
+    lig=$(wc -l < "$tmp")
     rcl "rt-$R_NAME" sync "$src" "$d" "${min[@]}" "${keep[@]}" "${RT_FILT[@]}" "${common[@]}" --log-file "$tmp" < /dev/null; r=$?
+    # fichiers deja supprimes par la surveillance : pas un echec (code >= 10 : rclone interrompu)
+    if [ $r -ne 0 ] && [ $r -lt 10 ] && deja=$(rt_deja_supprimes "$tmp" "$lig"); then
+      r=0; rt_log "rattrapage : $deja fichier(s) deja supprime(s) par la surveillance, sans consequence"
+    fi
     [ $r -ne 0 ] && rc=1
     if [ "$R_DEL" = corbeille ] && [ "$R_RET" -gt 0 ] && [ $r -eq 0 ]; then
       trash_purge "$tr" "$R_RET"
@@ -3084,6 +3110,8 @@ rt_catchup() {  # rt_catchup <nom> [initial] [attendre]
   n=$(grep -cE ' INFO +: .+: (Deleted|Moved \(server-side\))' "$tmp")
   [ "${n:-0}" -gt 0 ] && echo "$now|$( [ "$R_DEL" = corbeille ] && echo corbeille || echo suppression)|0|ok|$n" >> "$STATE_DIR/rt-$R_NAME.transferts.log"
   [ $rc -ne 0 ] && echo "$now|rattrapage|0|echec|1" >> "$STATE_DIR/rt-$R_NAME.transferts.log"
+  # rattrapage reussi : ces lignes ne doivent pas s'afficher comme « Derniere erreur »
+  [ $rc -eq 0 ] && sed -i -E "/: Couldn.t delete: .*Error 404: .*notFound|not deleting directories as there were IO errors/s/ ERROR : / INFO  : /" "$tmp"
   cat "$tmp" >> "$log"; rm -f "$tmp"
   rt_log "rattrapage : fin ($nc envoi(s), ${n:-0} suppression(s), code $rc)"
   if [ $rc -eq 0 ]; then
