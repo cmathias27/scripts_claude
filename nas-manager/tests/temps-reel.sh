@@ -107,6 +107,23 @@ sleep 3
 check "suppression directe : pas de corbeille" "[ ! -e $D/_corbeille/temps-reel/T_Cam ]"
 check "copie seule : rien supprime" "[ -f $D/arch/doc.pdf ]"
 
+echo "== Rattrapage : fichiers deja supprimes par la surveillance (404)"
+eval "$(sed -n '/^rt_deja_supprimes() {/,/^}/p' "$DEPOT/nas-debian.sh")"
+E="2026/12/30 17:05:55 ERROR :" L=$W/404.log
+q404() { echo "$E cam/$1.mp4: Couldn't delete: googleapi: Error 404: File not found: abc., notFound"; }
+fin() { echo "$E Encrypted drive 'gcrypt:': not deleting directories as there were IO errors"; echo "$E Attempt $1/3 failed with $2 errors and: $3"; }
+{ q404 a; fin 1 2 "failed to delete 1 files"; q404 b; q404 c; fin 3 3 "failed to delete 2 files"; } > "$L"
+check "404 seulement : pas un echec (2 au dernier essai)" "[ \"\$(rt_deja_supprimes $L 0)\" = 2 ]"
+check "lignes deja traitees ignorees" "! rt_deja_supprimes $L 7 >/dev/null"
+{ q404 a; echo "$E cam/b.mp4: Failed to copy: quota"; fin 3 3 "failed to delete 1 files"; } > "$L"
+check "404 + envoi rate : echec" "! rt_deja_supprimes $L 0 >/dev/null"
+{ q404 a; fin 3 3 "failed to delete 1 files"; } > "$L"
+check "total d'erreurs different : echec" "! rt_deja_supprimes $L 0 >/dev/null"
+{ echo "$E cam/a.mp4: Couldn't delete: googleapi: Error 403: rateLimitExceeded"; fin 3 2 "failed to delete 1 files"; } > "$L"
+check "suppression refusee (403) : echec" "! rt_deja_supprimes $L 0 >/dev/null"
+{ q404 a; fin 1 2 "failed to delete 1 files"; q404 b; } > "$L"
+check "essai interrompu : echec" "! rt_deja_supprimes $L 0 >/dev/null"
+
 echo "== Modifier / supprimer une sauvegarde qui n'est pas la derniere"
 $ND temps-reel save modif T_Bureau "$S/Docs" "dest:$D/bureau2" copie 0 "" "" 2 30 0 "" "" >>"$J" 2>&1
 check "modification appliquee a la bonne sauvegarde" "grep -q '^T_Bureau|$S/Docs|dest:$D/bureau2|copie|' /etc/nas-backup/temps-reel.conf"

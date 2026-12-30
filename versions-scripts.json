@@ -4,6 +4,7 @@
     "fichier": "nas-debian.sh",
     "sha256": "07c93069e1dbe04f01869089294083fbf98341097c32ab0aa55ea84f2dd5c157",
     "nouveautes": [
+      "Temps réel : un rattrapage n'est plus compté en échec quand ses seules erreurs concernent des fichiers que la surveillance venait déjà de supprimer (« 404 notFound » de Google Drive)",
       "Google Drive : les suppressions définitives (temps réel en suppression directe, corbeille du script arrivée à échéance, nettoyage des sauvegardes versionnées) ne passent plus par la corbeille de Google Drive, qui gardait ces fichiers 30 jours et occupait le quota",
       "Interface texte (tui installer) : la liste des empreintes de la publication doit être signée (clé ed25519 gardée hors de GitHub), sinon l'installation est refusée",
       "Connexion oCIS commune : NAS Manager garde une seule connexion (adresse, compte, jeton) et la recopie sur chaque machine",
