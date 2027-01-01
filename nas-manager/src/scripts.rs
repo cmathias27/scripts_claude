@@ -1,9 +1,9 @@
 //! Scripts des machines (nas-debian pour OMV / Debian, nas-synology) :
-//! version installee, derniere version publiee sur GitHub (versions-scripts.json),
+//! version installee, derniere version publiee sur Gitea (versions-scripts.json),
 //! bouton unique « Installer / À jour / Mettre à jour », retour a la version precedente.
 //!
-//! La version integree a l'application sert de secours quand GitHub est injoignable.
-//! La liste lue sur GitHub n'est retenue que si sa signature (versions-scripts.json.sig)
+//! La version integree a l'application sert de secours quand Gitea est injoignable.
+//! La liste lue sur Gitea n'est retenue que si sa signature (versions-scripts.json.sig)
 //! est valide : elle porte l'empreinte de chaque script, verifiee avant installation.
 
 #[allow(unused_imports)]
@@ -17,7 +17,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
-pub const RAW_BASE: &str = "https://raw.githubusercontent.com/cmathias27/scripts_claude/main/";
+pub const RAW_BASE: &str = "https://git.cloudcaradoc.com/cmathias/scripts_claude/raw/branch/main/";
 pub const MANIFEST_FILE: &str = "versions-scripts.json";
 /// Manifeste integre (meme contenu que celui du depot au moment de la compilation)
 pub const EMBEDDED_MANIFEST: &str = include_str!("../../versions-scripts.json");
@@ -74,10 +74,10 @@ pub type Manifest = HashMap<String, Entry>;
 
 #[derive(Default)]
 pub struct ScriptsState {
-    /// manifeste lu sur GitHub
+    /// manifeste lu sur Gitea
     pub remote: Option<Manifest>,
     pub checking: bool,
-    /// derniere erreur de verification (GitHub injoignable...)
+    /// derniere erreur de verification (Gitea injoignable...)
     pub error: String,
     pub installing: [bool; 2],
 }
@@ -106,11 +106,11 @@ pub fn parse_manifest(txt: &str) -> Result<Manifest, String> {
     serde_json::from_str(txt).map_err(|e| tf("liste des versions illisible : {0}", &[&e]))
 }
 
-/// Liste des versions lue sur GitHub, refusee si sa signature est invalide
+/// Liste des versions lue sur Gitea, refusee si sa signature est invalide
 pub fn signed_manifest(txt: &str, sig: &str) -> Result<Manifest, String> {
     if !crate::signature::verify(crate::signature::unix(txt).as_bytes(), sig) {
         crate::log::error("versions des scripts : signature de versions-scripts.json invalide");
-        return Err(tr("liste des versions des scripts sur GitHub : signature invalide, mises à jour des scripts refusées.").into());
+        return Err(tr("liste des versions des scripts sur Gitea : signature invalide, mises à jour des scripts refusées.").into());
     }
     parse_manifest(txt)
 }
@@ -137,7 +137,7 @@ pub fn migration_needed(app: &App, k: Kind) -> bool {
     }
 }
 
-/// Derniere version connue : GitHub si lu, sinon la version integree
+/// Derniere version connue : Gitea si lu, sinon la version integree
 pub fn latest(app: &App, k: Kind) -> (String, Vec<String>, bool) {
     if let Some(e) = app.scripts.remote.as_ref().and_then(|m| m.get(k.name())) {
         return (e.version.clone(), e.nouveautes.clone(), true);
@@ -172,7 +172,7 @@ pub fn button_state(app: &App, k: Kind) -> Button {
 }
 
 // ---------------------------------------------------------------------
-//  Verification sur GitHub
+//  Verification sur Gitea
 // ---------------------------------------------------------------------
 
 fn fetch(url: &str, timeout_s: u32) -> Result<String, String> {
@@ -182,7 +182,7 @@ fn fetch(url: &str, timeout_s: u32) -> Result<String, String> {
         .output()
         .map_err(|e| tf("curl introuvable : {0}", &[&e]))?;
     if !out.status.success() {
-        return Err(tf("GitHub injoignable : {0}", &[&(String::from_utf8_lossy(&out.stderr).trim())]));
+        return Err(tf("Gitea injoignable : {0}", &[&(String::from_utf8_lossy(&out.stderr).trim())]));
     }
     String::from_utf8(out.stdout).map_err(|e| e.to_string())
 }
@@ -285,7 +285,7 @@ fn post_install(app: &App, k: Kind) -> String {
     }
 }
 
-/// Installe (ou met a jour) le script : derniere version GitHub si possible, sinon la version integree
+/// Installe (ou met a jour) le script : derniere version Gitea si possible, sinon la version integree
 pub fn start_install(app: &mut App, k: Kind, force_embedded: bool) {
     if app.blocked() || app.scripts.installing[k.idx()] {
         return;
@@ -302,7 +302,7 @@ pub fn start_install(app: &mut App, k: Kind, force_embedded: bool) {
         let (content, from) = match entry {
             Some(e) if e.version != emb_ver || e.sha256 != sha256_hex(&embedded) => {
                 match fetch(&format!("{RAW_BASE}{}", e.fichier), 60) {
-                    Ok(c) if sha256_hex(&c) == e.sha256 && version_of(&c) == e.version => (Ok(c), tf("GitHub, version {0}", &[&e.version])),
+                    Ok(c) if sha256_hex(&c) == e.sha256 && version_of(&c) == e.version => (Ok(c), tf("Gitea, version {0}", &[&e.version])),
                     Ok(_) => (Err(tr("le fichier téléchargé ne correspond pas à son empreinte (téléchargement incomplet ou modifié) : installation annulée.").to_string()), String::new()),
                     Err(err) => (Err(err), String::new()),
                 }
@@ -443,7 +443,7 @@ pub fn widget(app: &mut App, ui: &mut egui::Ui, k: Kind) {
         }
     }
     if !from_github && !app.scripts.error.is_empty() && !matches!(state, Button::Unknown) {
-        ui.label(RichText::new(tf("GitHub injoignable : installation possible avec la version fournie avec l'application ({0}).", &[&(embedded_version(k))])).small().color(WARN));
+        ui.label(RichText::new(tf("Gitea injoignable : installation possible avec la version fournie avec l'application ({0}).", &[&(embedded_version(k))])).small().color(WARN));
     }
     if migration_needed(app, k) {
         egui::Frame::new().fill(WARN.gamma_multiply(0.18)).corner_radius(6).inner_margin(8).show(ui, |ui| {
@@ -493,7 +493,7 @@ pub fn card(app: &mut App, ui: &mut egui::Ui) {
         }
         ui.label(tr("heures"));
     });
-    ui.label(RichText::new(tr("Les scripts sont récupérés sur GitHub (empreinte vérifiée avant installation). Une sauvegarde ou une migration en cours continue avec l'ancienne version, gardée pour revenir en arrière.")).small().weak());
+    ui.label(RichText::new(tr("Les scripts sont récupérés sur Gitea (empreinte vérifiée avant installation). Une sauvegarde ou une migration en cours continue avec l'ancienne version, gardée pour revenir en arrière.")).small().weak());
 }
 
 #[cfg(test)]

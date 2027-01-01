@@ -77,7 +77,7 @@ pub struct Settings {
     /// Assistant de premier lancement deja fait
     #[serde(default)]
     pub wizard_done: bool,
-    /// Verification automatique des scripts des NAS sur GitHub
+    /// Verification automatique des scripts des NAS sur Gitea
     #[serde(default = "yes")]
     pub scripts_auto_check: bool,
     /// ... toutes les X heures

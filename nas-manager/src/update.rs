@@ -1,4 +1,4 @@
-//! Mise a jour de l'application depuis les Releases GitHub, sans installateur :
+//! Mise a jour de l'application depuis les Releases Gitea, sans installateur :
 //! le nouvel executable est telecharge (curl.exe, integre a Windows 10/11),
 //! remplace l'ancien (un exe en cours d'execution peut etre renomme) et relance.
 //! Une version n'est proposee que si sa liste d'empreintes (signatures.txt) est signee
@@ -9,7 +9,9 @@ use crate::i18n::{tf, tr};
 use crate::app::App;
 use serde::Deserialize;
 
-pub const REPO: &str = "cmathias27/scripts_claude";
+/// forge qui publie les versions (Gitea, API des Releases compatible Gitea)
+pub const FORGE: &str = "https://git.cloudcaradoc.com";
+pub const REPO: &str = "cmathias/scripts_claude";
 const ASSET: &str = "nas-manager.exe";
 
 #[derive(Clone, Debug, Default)]
@@ -84,14 +86,14 @@ pub(crate) fn curl() -> std::process::Command {
 /// Derniere version publiee (None si deja a jour)
 pub fn check(current: &str) -> Result<Option<UpdateInfo>, String> {
     let out = curl()
-        .args(["-sSfL", "-m", "20", "-H", "Accept: application/vnd.github+json", "-H", "User-Agent: nas-manager"])
-        .arg(format!("https://api.github.com/repos/{REPO}/releases/latest"))
+        .args(["-sSfL", "-m", "20", "-H", "Accept: application/json", "-H", "User-Agent: nas-manager"])
+        .arg(format!("{FORGE}/api/v1/repos/{REPO}/releases/latest"))
         .output()
         .map_err(|e| tf("curl introuvable : {0}", &[&e]))?;
     if !out.status.success() {
-        return Err(tf("GitHub injoignable : {0}", &[&(String::from_utf8_lossy(&out.stderr).trim())]));
+        return Err(tf("Gitea injoignable : {0}", &[&(String::from_utf8_lossy(&out.stderr).trim())]));
     }
-    let r: Release = serde_json::from_slice(&out.stdout).map_err(|e| tf("réponse GitHub inattendue : {0}", &[&e]))?;
+    let r: Release = serde_json::from_slice(&out.stdout).map_err(|e| tf("réponse Gitea inattendue : {0}", &[&e]))?;
     let version = r.tag_name.trim_start_matches('v').to_string();
     if !is_newer(&version, current) {
         return Ok(None);
@@ -117,7 +119,7 @@ fn download_text(url: &str) -> Result<String, String> {
 
 /// Empreinte de l'exe d'apres la liste signee ; refuse une liste non signee ou d'une autre version
 fn expected_sha(sums: &str, sig: &str, version: &str) -> Result<String, String> {
-    let invalid = || tf("la version {0} a une signature invalide : mise à jour refusée. Signale-le sur GitHub.", &[&version]);
+    let invalid = || tf("la version {0} a une signature invalide : mise à jour refusée. Signale-le sur Gitea.", &[&version]);
     let r = crate::signature::release_sums(sums, sig).ok_or_else(|| {
         crate::log::error(&format!("mise à jour {version} : signature de {} invalide", crate::signature::SUMS_FILE));
         invalid()
@@ -277,7 +279,7 @@ mod tests {
 
 #[cfg(test)]
 mod live {
-    /// Interroge vraiment GitHub (NAS_MANAGER_LIVE_TEST)
+    /// Interroge vraiment Gitea (NAS_MANAGER_LIVE_TEST)
     #[test]
     fn github() {
         if std::env::var("NAS_MANAGER_LIVE_TEST").is_err() {
@@ -286,8 +288,8 @@ mod live {
         match super::check("0.0.1") {
             Ok(Some(i)) => assert!(i.url.ends_with("nas-manager.exe"), "{}", i.url),
             Ok(None) => panic!("une version devrait etre plus recente que 0.0.1"),
-            // GitHub peut limiter les requetes anonymes : on ne fait pas echouer les tests pour ca
-            Err(e) => eprintln!("GitHub indisponible : {e}"),
+            // Gitea peut limiter les requetes anonymes : on ne fait pas echouer les tests pour ca
+            Err(e) => eprintln!("Gitea indisponible : {e}"),
         }
         assert!(super::check("999.0.0").map(|r| r.is_none()).unwrap_or(true));
     }

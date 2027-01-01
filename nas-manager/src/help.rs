@@ -235,8 +235,8 @@ pub fn page(app: &mut App, ui: &mut egui::Ui) {
         if ui.button(tr("\u{E7EA} Rapport de diagnostic…")).clicked() {
             crate::extras::export_diagnostic(app);
         }
-        if ui.button(tr("\u{E5DE} Page du projet (GitHub)")).clicked() {
-            crate::install::open_url(&format!("https://github.com/{}", crate::update::REPO));
+        if ui.button(tr("\u{E5DE} Page du projet (Gitea)")).clicked() {
+            crate::install::open_url(&format!("{}/{}", crate::update::FORGE, crate::update::REPO));
         }
     });
     ui.add_space(8.0);

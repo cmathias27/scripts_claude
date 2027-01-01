@@ -1,9 +1,10 @@
 {
   "nas-debian": {
-    "version": "2.7.3",
+    "version": "2.7.4",
     "fichier": "nas-debian.sh",
-    "sha256": "07c93069e1dbe04f01869089294083fbf98341097c32ab0aa55ea84f2dd5c157",
+    "sha256": "ec031402beff111fbae4e9db384366ff6be9ce717153d590cbe70777f3eddce0",
     "nouveautes": [
+      "Interface texte (tui installer) : téléchargée depuis Gitea (git.cloudcaradoc.com) au lieu de GitHub",
       "Google Drive : les suppressions définitives (temps réel en suppression directe, corbeille du script arrivée à échéance, nettoyage des sauvegardes versionnées) ne passent plus par la corbeille de Google Drive, qui gardait ces fichiers 30 jours et occupait le quota",
       "Interface texte (tui installer) : la liste des empreintes de la publication doit être signée (clé ed25519 gardée hors de GitHub), sinon l'installation est refusée",
       "Connexion oCIS commune : NAS Manager garde une seule connexion (adresse, compte, jeton) et la recopie sur chaque machine",
@@ -17,10 +18,11 @@
     ]
   },
   "nas-synology": {
-    "version": "2.5.2",
+    "version": "2.5.3",
     "fichier": "nas-synology.sh",
-    "sha256": "94ca99ffe0c4487aad9115b87bddeaf63725d03fbe1c1ac7601f876385ec2a97",
+    "sha256": "88debf417de950b41f80786cf1e29f33da77244078078e1557bc8f2e46b54e1e",
     "nouveautes": [
+      "Interface texte (tui installer) : téléchargée depuis Gitea (git.cloudcaradoc.com) au lieu de GitHub",
       "Interface texte (tui installer) : la liste des empreintes de la publication doit être signée (clé ed25519 gardée hors de GitHub), sinon l'installation est refusée",
       "Connexion oCIS commune : NAS Manager garde une seule connexion (adresse, compte, jeton) et la recopie sur chaque machine",
       "Installation de NAS Manager en mode texte (tui installer)"

@@ -1,0 +1,112 @@
+# CI Gitea (git.cloudcaradoc.com) : remplace .github/workflows/nas-manager.yml, que Gitea
+# ignore des que ce dossier .gitea/workflows existe.
+# Le runner Gitea est sous Linux : nas-manager.exe est compile depuis Linux
+# (cible x86_64-pc-windows-gnu, mingw-w64). Pas de tests faux NAS ici.
+# 1. nas-manager.exe
+# 2. Interface texte (nas-manager/tui) : binaires Linux statiques amd64 / arm64 / armv7
+#    (+ empreintes SHA-256)
+# 3. Publication : une Release par version (vX.Y.Z, depuis nas-manager/Cargo.toml),
+#    nouveautes de nas-manager/CHANGELOG.md. Meme version = fichiers remplaces.
+# Ensuite, sur la machine qui garde la cle : signature/signer-publication-gitea.sh X.Y.Z
+name: NAS Manager
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "nas-manager/**"
+      - "!nas-manager/**/*.md"
+      - "nas-manager/CHANGELOG.md"
+      - "nas-debian.sh"
+      - "nas-synology.sh"
+      - "versions-scripts.json"
+      - "versions-scripts.json.sig"
+      - ".gitea/workflows/nas-manager.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # API de Gitea vue depuis les jobs (reseau docker gitea_network du runner)
+  GITEA_API: http://gitea:3000/api/v1
+  CARGO_TERM_COLOR: never
+
+jobs:
+  publication:
+    name: Compilation et publication
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: nas-manager
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu,x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,armv7-unknown-linux-musleabihf
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            nas-manager
+            nas-manager/tui
+      - name: Outils (mingw-w64, zig)
+        run: |
+          S=$([ "$(id -u)" = 0 ] || echo sudo)
+          $S apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive $S apt-get install -y -qq gcc-mingw-w64-x86-64 python3-venv jq
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install -q ziglang cargo-zigbuild
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+
+      - name: nas-manager.exe (Windows)
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
+        run: |
+          cargo build --release --locked --target x86_64-pc-windows-gnu
+          mkdir -p dist
+          cp target/x86_64-pc-windows-gnu/release/nas-manager.exe dist/
+          ls -l dist
+
+      - name: Interface texte (Linux amd64 / arm64 / armv7)
+        working-directory: nas-manager/tui
+        run: |
+          cargo test --locked
+          for t in x86_64-unknown-linux-musl:x86_64 aarch64-unknown-linux-musl:aarch64 armv7-unknown-linux-musleabihf:armv7; do
+            cargo zigbuild --release --locked --target "${t%%:*}"
+            cp "target/${t%%:*}/release/nas-manager" "../dist/nas-manager-tui-${t##*:}"
+          done
+          ../dist/nas-manager-tui-x86_64 --version
+          cd ../dist && for f in nas-manager-tui-*; do sha256sum "$f" > "$f.sha256"; done && ls -l
+
+      - name: Publication (Release Gitea)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          v=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2); tag="v$v"
+          awk -v v="$v" '/^## /{p=($2==v)} p && !/^## /' CHANGELOG.md > notes.md
+          printf '\n---\nTélécharger **nas-manager.exe** ci-dessous, remplacer l’ancien fichier et relancer. Les paramètres sont conservés.\n' >> notes.md
+          api() { curl -fsS -H "Authorization: token $TOKEN" "$@"; }
+          corps=$(jq -n --arg t "$tag" --arg n "NAS Manager $v" --arg b "$(cat notes.md)" --arg c "$SHA" \
+            '{tag_name:$t, name:$n, body:$b, target_commitish:$c, draft:false, prerelease:false}')
+          if id=$(api "$GITEA_API/repos/$REPO/releases/tags/$tag" 2>/dev/null | jq -er .id); then
+            echo "Release $tag existante ($id) : fichiers remplaces"
+            api -X PATCH -H "Content-Type: application/json" -d "$(jq 'del(.tag_name, .target_commitish)' <<< "$corps")" \
+              "$GITEA_API/repos/$REPO/releases/$id" >/dev/null
+          else
+            id=$(api -X POST -H "Content-Type: application/json" -d "$corps" "$GITEA_API/repos/$REPO/releases" | jq -er .id)
+            echo "Release $tag creee ($id)"
+          fi
+          # anciens fichiers (dont signatures.txt : a re-signer) retires
+          for a in $(api "$GITEA_API/repos/$REPO/releases/$id/assets" | jq -r '.[].id'); do
+            api -X DELETE "$GITEA_API/repos/$REPO/releases/$id/assets/$a"
+          done
+          for f in dist/*; do
+            api -X POST -F "attachment=@$f" "$GITEA_API/repos/$REPO/releases/$id/assets?name=$(basename "$f")" >/dev/null
+            echo "envoye : $(basename "$f")"
+          done
+          echo "::notice::Release $tag publiee : la signer avec signature/signer-publication-gitea.sh $v"

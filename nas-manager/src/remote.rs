@@ -1,6 +1,6 @@
 //! Scripts envoyes au NAS : collecte de l'etat (JSON) et actions.
 //! Les scripts des machines (nas-debian pour OMV / Debian, nas-synology) sont
-//! integres a l'application (version de secours) et mis a jour depuis GitHub
+//! integres a l'application (version de secours) et mis a jour depuis Gitea
 //! (module `scripts`).
 use crate::app::HostId;
 
