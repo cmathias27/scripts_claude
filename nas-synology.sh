@@ -31,7 +31,7 @@
 # =====================================================================
 set -o pipefail
 
-SCRIPT_VERSION="2.5.2"
+SCRIPT_VERSION="2.5.3"
 API_VERSION=7
 
 # --------------------------- Reglages --------------------------------
@@ -2808,17 +2808,28 @@ disques_verifier() {
 # =====================================================================
 #  commun/tui.sh : interface texte de NAS Manager (nas-manager), partage par
 #  nas-synology et nas-debian. Binaire unique (amd64, arm64, armv7) publie avec chaque
-#  version de l'application sur GitHub. Avant installation : liste des empreintes
-#  (signatures.txt) verifiee avec la cle publique ci-dessous (ed25519, openssl), puis
-#  empreinte SHA-256 du binaire. La cle privee n'est pas sur GitHub : un compte GitHub
-#  compromis ne suffit pas a faire installer un binaire modifie.
+#  version de l'application sur Gitea (git.cloudcaradoc.com). Avant installation : liste
+#  des empreintes (signatures.txt) verifiee avec la cle publique ci-dessous (ed25519,
+#  openssl), puis empreinte SHA-256 du binaire. La cle privee n'est pas sur Gitea : un
+#  compte Gitea compromis ne suffit pas a faire installer un binaire modifie.
 #  Ce bloc est recopie tel quel dans les deux scripts par maj-versions-scripts.py :
 #  le modifier dans commun/tui.sh, puis relancer python3 maj-versions-scripts.py.
 #  A fournir par le script qui l'inclut : BIN_DIR, die.
 # =====================================================================
 TUI_BIN="$BIN_DIR/nas-manager"
 tui_ok() { echo -e "\e[32m$*\e[0m"; }
-TUI_URL="${NAS_TUI_URL:-https://github.com/cmathias27/scripts_claude/releases/latest/download}"
+# derniere version publiee : etiquette lue par l'API des Releases de Gitea
+# (NAS_TUI_URL remplace l'adresse, pour les tests uniquement)
+TUI_FORGE="https://git.cloudcaradoc.com"
+TUI_REPO="cmathias/scripts_claude"
+tui_url() {
+  local tag
+  if [ -n "${NAS_TUI_URL:-}" ]; then echo "$NAS_TUI_URL"; return; fi
+  tag=$(curl -fsSL --retry 2 -m 20 "$TUI_FORGE/api/v1/repos/$TUI_REPO/releases/latest" \
+    | grep -o '"tag_name":"[^"]*"' | head -n 1 | cut -d'"' -f4) || true
+  [ -n "$tag" ] || return 1
+  echo "$TUI_FORGE/$TUI_REPO/releases/download/$tag"
+}
 # cle publique des publications (meme cle que signature/cle-publique.pem du depot) ;
 # NAS_TUI_CLE (fichier PEM) la remplace pour les tests uniquement
 TUI_CLE='-----BEGIN PUBLIC KEY-----
@@ -2847,8 +2858,9 @@ tui_installer() {
   [ "$(id -u)" -eq 0 ] || die "lance ce script en root."
   command -v curl >/dev/null || die "curl est necessaire."
   command -v openssl >/dev/null || die "openssl est necessaire (verification de la signature)."
-  local a tmp sum got
+  local a tmp sum got TUI_URL
   a=$(tui_arch) || die "architecture non prise en charge : $(uname -m)"
+  TUI_URL=$(tui_url) || die "derniere version introuvable ($TUI_FORGE injoignable ?)."
   tmp=$(mktemp -d)
   echo "== Telechargement de nas-manager ($a)"
   curl -fsSL --retry 2 -o "$tmp/nas-manager" "$TUI_URL/nas-manager-tui-$a" || { rm -rf "$tmp"; die "telechargement impossible ($TUI_URL)."; }

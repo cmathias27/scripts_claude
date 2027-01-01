@@ -588,7 +588,7 @@ fn tui_card(app: &mut App, ui: &mut egui::Ui) {
             app.action_dialog(HostId::Syno, tr("Interface texte"), format!("{} tui installer 2>&1\n", remote::SYNO_BIN), 300);
         }
     });
-    ui.label(RichText::new(tr("Programme unique pour amd64, arm64 et armv7, téléchargé depuis la page des versions sur GitHub ; empreinte vérifiée avant installation.")).small().weak());
+    ui.label(RichText::new(tr("Programme unique pour amd64, arm64 et armv7, téléchargé depuis la page des versions sur Gitea ; empreinte vérifiée avant installation.")).small().weak());
 }
 
 /// Actions depuis Home Assistant : boutons MQTT (lancer une sauvegarde, tout arrêter,

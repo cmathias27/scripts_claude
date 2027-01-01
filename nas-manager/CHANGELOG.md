@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 1.8.0
+
+Scripts nas-debian 2.7.4 et nas-synology 2.5.3.
+
+### Publication sur Gitea
+- Les mises à jour de l'application, des scripts et de l'interface texte viennent désormais de **Gitea** (git.cloudcaradoc.com) au lieu de GitHub. Elles restent signées avec la même clé : rien ne change pour les vérifications.
+- Cette version est la dernière publiée aussi sur GitHub : l'installer pour continuer à recevoir les mises à jour.
+
 ## 1.7.3
 
 Scripts nas-debian 2.7.2 et nas-synology 2.5.2.

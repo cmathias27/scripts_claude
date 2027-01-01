@@ -2,8 +2,8 @@
 //! (versions-scripts.json.sig) et liste des empreintes d'une Release (signatures.txt.sig,
 //! qui couvre nas-manager.exe et les binaires de l'interface texte).
 //!
-//! La cle privee n'est pas sur GitHub (voir signature/signer-publication.sh) : un compte
-//! GitHub compromis ne suffit pas a faire installer un fichier modifie.
+//! La cle privee n'est pas sur Gitea (voir signature/signer-publication.sh) : un compte
+//! Gitea compromis ne suffit pas a faire installer un fichier modifie.
 
 use base64::Engine;
 use ed25519_dalek::{Signature, VerifyingKey};

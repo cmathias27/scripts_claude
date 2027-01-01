@@ -318,7 +318,7 @@ pub fn diagnostic_report(app: &App) -> String {
     r.push_str(&tf("\nScripts fournis : nas-debian {0} (API {1}) · nas-synology {2} (API {3})\n", &[&(crate::scripts::embedded_version(crate::scripts::Kind::Debian)), &(remote::nb_api()), &(crate::scripts::embedded_version(crate::scripts::Kind::Synology)), &(remote::copie_api())]));
     if let Some(m) = &app.scripts.remote {
         let v = |n: &str| m.get(n).map(|e| e.version.clone()).unwrap_or_default();
-        r.push_str(&format!("Versions publiées sur GitHub : nas-debian {} · nas-synology {}\n", v("nas-debian"), v("nas-synology")));
+        r.push_str(&format!("Versions publiées sur Gitea : nas-debian {} · nas-synology {}\n", v("nas-debian"), v("nas-synology")));
     }
     r.push_str("\n=== Journal de l'application (200 dernières lignes)\n");
     r.push_str(&crate::log::tail(200));

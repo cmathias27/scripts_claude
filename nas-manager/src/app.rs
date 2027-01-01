@@ -254,7 +254,7 @@ pub struct App {
     pub install: crate::install::InstallState,
     /// assistant de premier lancement : etape affichee
     pub wizard: Option<u8>,
-    /// scripts des NAS : versions publiees sur GitHub
+    /// scripts des NAS : versions publiees sur Gitea
     pub scripts: crate::scripts::ScriptsState,
     /// formulaire de sauvegarde temps reel ouvert
     pub rt_form: Option<crate::realtime::RtForm>,

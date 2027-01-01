@@ -635,7 +635,7 @@ fn install(f: &mut Frame, app: &App, area: Rect) {
     }
     l.push(kv(app, tr("Machine"), app.target.label(), Color::White));
     l.push(Line::from(""));
-    l.push(Line::from(tr("Mise à jour de cette interface : u (télécharge la dernière version publiée sur GitHub, empreinte vérifiée).")));
+    l.push(Line::from(tr("Mise à jour de cette interface : u (télécharge la dernière version publiée sur Gitea, empreinte vérifiée).")));
     l.push(Line::from(tr("Installation, connexion aux clouds et réglages : application Windows NAS Manager.")));
     f.render_widget(Paragraph::new(l).wrap(Wrap { trim: false }), area);
 }
@@ -843,7 +843,7 @@ fn page_key(app: &mut App, code: KeyCode) {
         (Page::Copy, KeyCode::Char('a')) => app.ask(tr("Arrêter la copie en cours ?").into(), tr("Arrêt"), remote::copie_stop()),
         (Page::Install, KeyCode::Char('u')) => {
             let bin = if app.kind == Kind::Synology { remote::SYNO_BIN } else { remote::DEBIAN_BIN };
-            app.ask(tr("Mettre à jour nas-manager depuis GitHub ?").into(), tr("Mise à jour"), format!("{bin} tui installer 2>&1\n"));
+            app.ask(tr("Mettre à jour nas-manager depuis Gitea ?").into(), tr("Mise à jour"), format!("{bin} tui installer 2>&1\n"));
         }
         _ => {}
     }
